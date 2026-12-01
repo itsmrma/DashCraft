@@ -16,16 +16,16 @@ import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js'
 
 /* ----- Per-Dock Modules ----- */
 
-export function createDockModules(dash, host, settings, isDesktop, openPreferences) {
+export function createDockModules(dash, host, settings, isDesktop, openPreferences, getMonitor) {
     const colors = new Colors(dash, settings);
     const icons = new Icons(dash, settings);
     const badges = new Badges(dash, settings);
     const animations = new Animations(dash, isDesktop);
     const iconSize = new IconSize(dash, settings, isDesktop);
-    const blur = new Blur(dash, settings);
+    const blur = new Blur(dash, host, settings);
     let autohide = null;
     const menu = new Menu(dash, openPreferences, () => autohide?.queueSync());
-    autohide = new Autohide(host, dash, settings, isDesktop, () => menu.isOpen);
+    autohide = new Autohide(host, dash, settings, isDesktop, () => menu.isOpen, getMonitor);
     return {
         autohide,
         destroy() {
@@ -59,10 +59,13 @@ export class Dock {
         });
         this._dash.x_align = Clutter.ActorAlign.CENTER;
         this._dash.y_align = Clutter.ActorAlign.END;
-        this._dash.set_position(0, 0);
+        this._dash.fixed_position_set = false;
         this._host.add_child(this._dash);
+        this._host.set_position(monitor.x, monitor.y);
+        this._host.set_size(monitor.width, monitor.height);
+        this._dash.setMaxSize(monitor.width, Math.round(monitor.height * 0.16));
         this._modules = createDockModules(this._dash, this._host, settings,
-            () => true, openPreferences);
+            () => true, openPreferences, () => this._monitor);
         this._connect(this._dash, 'notify::height', () => this._modules.autohide.queueSync());
         this._connect(this._dash.showAppsButton, 'notify::checked', button => {
             if (button.checked)
@@ -71,9 +74,6 @@ export class Dock {
         this._connect(Main.overview, 'hiding', () => {
             this._dash.showAppsButton.checked = false;
         });
-        this._host.set_position(monitor.x, monitor.y);
-        this._host.set_size(monitor.width, monitor.height);
-        this._dash.setMaxSize(monitor.width, Math.round(monitor.height * 0.16));
         this._modules.autohide.queueSync();
     }
 
