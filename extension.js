@@ -70,13 +70,24 @@ export default class DashCraft extends Extension {
             this._syncLocation();
         });
         this._connect(this._dash, 'notify::height', () => this._modules?.autohide.queueSync());
+        this._connect(this._dash, 'notify::y-align', () => {
+            if (this._desktop && this._dash.y_align !== Clutter.ActorAlign.END)
+                this._dash.y_align = Clutter.ActorAlign.END;
+        });
+        this._connect(this._dash, 'notify::translation-y', () => {
+            if (this._desktop && this._dash.translation_y !== 0) {
+                this._dash.remove_transition('translation-y');
+                this._dash.translation_y = 0;
+            }
+        });
         this._connect(this._dash.showAppsButton, 'notify::checked', button => {
             if (this._desktop && button.checked)
                 Main.overview.show(ControlsState.APP_GRID);
         });
         this._panel = new Panel(this._settings);
         this._modules = createDockModules(this._dash, this._host, this._settings,
-            () => this._desktop, () => this.openPreferences());
+            () => this._desktop, () => this.openPreferences(),
+            () => Main.layoutManager.primaryMonitor);
         this._syncLocation();
     }
 
@@ -97,16 +108,18 @@ export default class DashCraft extends Extension {
             this._parent.remove_child(this._dash);
             this._parent.insert_child_at_index(this._slot, this._index);
             this._layout._dash = this._slot;
-            this._dash.x_align = Clutter.ActorAlign.CENTER;
-            this._dash.y_align = Clutter.ActorAlign.END;
-            this._dash.set_position(0, 0);
             this._host.add_child(this._dash);
             this._desktop = true;
-            const monitor = Main.layoutManager.primaryMonitor;
-            this._host.set_position(monitor.x, monitor.y);
-            this._host.set_size(monitor.width, monitor.height);
-            this._dash.setMaxSize(monitor.width, Math.round(monitor.height * 0.16));
         }
+        this._dash.remove_transition('translation-y');
+        this._dash.translation_y = 0;
+        this._dash.x_align = Clutter.ActorAlign.CENTER;
+        this._dash.y_align = Clutter.ActorAlign.END;
+        this._dash.fixed_position_set = false;
+        const monitor = Main.layoutManager.primaryMonitor;
+        this._host.set_position(monitor.x, monitor.y);
+        this._host.set_size(monitor.width, monitor.height);
+        this._dash.setMaxSize(monitor.width, Math.round(monitor.height * 0.16));
         this._syncMonitors();
         this._modules?.autohide.queueSync();
     }
@@ -121,7 +134,7 @@ export default class DashCraft extends Extension {
         this._layout._dash = this._dash;
         this._dash.x_align = this._alignment;
         this._dash.y_align = this._yAlignment;
-        this._dash.set_position(0, 0);
+        this._dash.fixed_position_set = false;
         this._parent.insert_child_at_index(this._dash, this._index);
         this._parent.queue_relayout();
     }

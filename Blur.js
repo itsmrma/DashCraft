@@ -80,8 +80,9 @@ const BackdropContainer = GObject.registerClass(class DashCraftBackdrop extends 
 /* ----- Backdrop ----- */
 
 export class Blur {
-    constructor(dash, settings) {
+    constructor(dash, host, settings) {
         this._dash = dash;
+        this._host = host;
         this._settings = settings;
         this._connections = [];
         this._geometryConnections = [];
@@ -156,16 +157,24 @@ export class Blur {
         dash.offscreen_redirect = Clutter.OffscreenRedirect.AUTOMATIC_FOR_OPACITY;
 
         const schedule = () => this._queueUpdate();
-        for (const actor of [dash, dash._background, this._backdrop]) {
+        const syncTranslation = () => {
+            if (this._backdrop && this._dash._background.has_allocation() &&
+                this._backdrop.has_allocation())
+                this._update();
+            else
+                this._queueUpdate();
+        };
+        for (const actor of [dash, dash._background, this._backdrop, this._host]) {
+            if (!actor)
+                continue;
             this._geometryConnections.push([actor,
                 actor.connect('notify::allocation', schedule)]);
         }
         this._geometryConnections.push([dash,
-            dash.connect('notify::translation-y', schedule)]);
-        const host = dash.get_parent();
-        if (host) {
-            this._geometryConnections.push([host,
-                host.connect('notify::translation-y', schedule)]);
+            dash.connect('notify::translation-y', syncTranslation)]);
+        if (this._host) {
+            this._geometryConnections.push([this._host,
+                this._host.connect('notify::translation-y', syncTranslation)]);
         }
         // The window group does not reflect the overview, so hide the backdrop there.
         this._geometryConnections.push([Main.overview,
@@ -225,10 +234,12 @@ export class Blur {
         const relX = bgBox.x1 - backdropBox.x1;
         const relY = bgBox.y1 - backdropBox.y1;
         const rect = [relX, relY, width, height];
-        if (!this._lastRect || rect.some((v, i) => v !== this._lastRect[i])) {
+        const rectChanged = !this._lastRect || rect.some((v, i) => v !== this._lastRect[i]);
+        if (rectChanged) {
             this._lastRect = rect;
             this._blurActor.set_position(relX, relY);
             this._blurActor.set_size(width, height);
+            this._effect?.updateRadius();
         }
         const stageSize = [global.stage.width, global.stage.height];
         if (!this._lastStage || stageSize.some((v, i) => v !== this._lastStage[i])) {
@@ -236,6 +247,13 @@ export class Blur {
             this._clone.set_size(...stageSize);
         }
         const [stageX, stageY] = this._dash._background.get_transformed_position();
+        const visibleOnStage = stageY < global.stage.height && stageY + height > 0 &&
+            stageX < global.stage.width && stageX + width > 0;
+        if (!visibleOnStage) {
+            if (this._blurActor.visible)
+                this._blurActor.hide();
+            return;
+        }
         if (!this._lastTranslation || stageX !== this._lastTranslation[0] ||
             stageY !== this._lastTranslation[1]) {
             this._lastTranslation = [stageX, stageY];
@@ -243,7 +261,6 @@ export class Blur {
         }
         if (!this._blurActor.visible)
             this._blurActor.show();
-        this._effect?.updateRadius();
     }
 
     /* ----- Cleanup ----- */
@@ -255,6 +272,6 @@ export class Blur {
         for (const [object, id] of this._connections)
             object.disconnect(id);
         this._connections = [];
-        this._dash = this._settings = null;
+        this._dash = this._host = this._settings = null;
     }
 }

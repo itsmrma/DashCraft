@@ -12,12 +12,13 @@ const HIDE_DELAY = 250;
 /* ----- Dock Visibility ----- */
 
 export class Autohide {
-    constructor(host, dash, settings, isDesktop, isMenuOpen) {
+    constructor(host, dash, settings, isDesktop, isMenuOpen, getMonitor) {
         this._host = host;
         this._dash = dash;
         this._settings = settings;
         this._isDesktop = isDesktop;
         this._isMenuOpen = isMenuOpen;
+        this._getMonitor = getMonitor;
         this._connections = [];
         this._windows = new Map();
         this._items = new Map();
@@ -112,7 +113,8 @@ export class Autohide {
             edge.hide();
             return;
         }
-        const monitor = Main.layoutManager.findMonitorForActor(this._host) ??
+        const monitor = this._getMonitor?.() ??
+            Main.layoutManager.findMonitorForActor(this._host) ??
             Main.layoutManager.primaryMonitor;
         if (!monitor) {
             edge.hide();
@@ -133,6 +135,15 @@ export class Autohide {
         });
     }
 
+    _pointerInRevealStrip() {
+        const monitor = this._getMonitor?.() ?? Main.layoutManager.primaryMonitor;
+        if (!monitor)
+            return false;
+        const [px, py] = global.get_pointer();
+        return px >= monitor.x && px < monitor.x + monitor.width &&
+            py >= monitor.y + monitor.height - PEEK && py < monitor.y + monitor.height;
+    }
+
     _hoverChanged() {
         if (this._hideId)
             GLib.source_remove(this._hideId);
@@ -142,6 +153,8 @@ export class Autohide {
             this.sync();
         } else {
             this._hideId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HIDE_DELAY, () => {
+                if (this._target === 0 && this._pointerInRevealStrip())
+                    return GLib.SOURCE_CONTINUE;
                 this._hideId = 0;
                 this.sync();
                 return GLib.SOURCE_REMOVE;
@@ -161,6 +174,11 @@ export class Autohide {
         const hide = !reveal && (this._settings.get_boolean('intellihide')
             ? this._hasOverlap() : true);
         this._syncEdge(enabled, desktop, hide);
+        if (hide && (!this._host.has_allocation() || !this._dash.has_allocation() ||
+            !this._dash._background.has_allocation())) {
+            this.queueSync();
+            return;
+        }
         const peek = this._settings.get_boolean('autohide-edge') ? PEEK : 0;
         const target = hide
             ? Math.max(0, this._host.height - this._dash.y - this._dash._background.y - peek)
@@ -267,6 +285,6 @@ export class Autohide {
         this._connections = [];
         this._windows.clear();
         this._items.clear();
-        this._host = this._dash = this._settings = this._isDesktop = this._isMenuOpen = null;
+        this._host = this._dash = this._settings = this._isDesktop = this._isMenuOpen = this._getMonitor = null;
     }
 }
