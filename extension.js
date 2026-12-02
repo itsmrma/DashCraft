@@ -70,6 +70,7 @@ export default class DashCraft extends Extension {
             this._syncLocation();
         });
         this._connect(this._dash, 'notify::height', () => this._modules?.autohide.queueSync());
+        this._connect(this._host, 'notify::height', () => this._positionHost());
         this._connect(this._dash, 'notify::y-align', () => {
             if (this._desktop && this._dash.y_align !== Clutter.ActorAlign.END)
                 this._dash.y_align = Clutter.ActorAlign.END;
@@ -117,10 +118,21 @@ export default class DashCraft extends Extension {
         this._dash.y_align = Clutter.ActorAlign.END;
         this._dash.fixed_position_set = false;
         const monitor = Main.layoutManager.primaryMonitor;
-        this._host.set_position(monitor.x, monitor.y);
-        this._host.set_size(monitor.width, monitor.height);
+        this._host.width = monitor.width;
         this._dash.setMaxSize(monitor.width, Math.round(monitor.height * 0.16));
+        this._positionHost();
         this._syncMonitors();
+        this._modules?.autohide.queueSync();
+    }
+
+    _positionHost() {
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!monitor || !this._desktop)
+            return;
+        const height = this._host.height > 0
+            ? this._host.height
+            : this._dash.get_preferred_height(monitor.width)[1];
+        this._host.set_position(monitor.x, monitor.y + monitor.height - height);
         this._modules?.autohide.queueSync();
     }
 
