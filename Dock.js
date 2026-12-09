@@ -16,6 +16,13 @@ import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js'
 
 /* ----- Per-Dock Modules ----- */
 
+export function positionDockHost(host, dash, monitor) {
+    const height = host.height > 0
+        ? host.height
+        : dash.get_preferred_height(monitor.width)[1];
+    host.set_position(monitor.x, monitor.y + monitor.height - height);
+}
+
 export function createDockModules(dash, host, settings, isDesktop, openPreferences, getMonitor) {
     const colors = new Colors(dash, settings);
     const icons = new Icons(dash, settings);
@@ -61,11 +68,12 @@ export class Dock {
         this._dash.y_align = Clutter.ActorAlign.END;
         this._dash.fixed_position_set = false;
         this._host.add_child(this._dash);
-        this._host.set_position(monitor.x, monitor.y);
-        this._host.set_size(monitor.width, monitor.height);
+        this._host.width = monitor.width;
         this._dash.setMaxSize(monitor.width, Math.round(monitor.height * 0.16));
         this._modules = createDockModules(this._dash, this._host, settings,
             () => true, openPreferences, () => this._monitor);
+        this._positionHost();
+        this._connect(this._host, 'notify::height', () => this._positionHost());
         this._connect(this._dash, 'notify::height', () => this._modules.autohide.queueSync());
         this._connect(this._dash.showAppsButton, 'notify::checked', button => {
             if (button.checked)
@@ -75,6 +83,13 @@ export class Dock {
             this._dash.showAppsButton.checked = false;
         });
         this._modules.autohide.queueSync();
+    }
+
+    _positionHost() {
+        if (!this._monitor || !this._host || !this._dash)
+            return;
+        positionDockHost(this._host, this._dash, this._monitor);
+        this._modules?.autohide.queueSync();
     }
 
     _connect(object, signal, callback) {

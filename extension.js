@@ -2,7 +2,7 @@ import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
-import {createDockModules, Dock} from './Dock.js';
+import {createDockModules, Dock, positionDockHost} from './Dock.js';
 import {Panel} from './Panel.js';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -129,10 +129,7 @@ export default class DashCraft extends Extension {
         const monitor = Main.layoutManager.primaryMonitor;
         if (!monitor || !this._desktop)
             return;
-        const height = this._host.height > 0
-            ? this._host.height
-            : this._dash.get_preferred_height(monitor.width)[1];
-        this._host.set_position(monitor.x, monitor.y + monitor.height - height);
+        positionDockHost(this._host, this._dash, monitor);
         this._modules?.autohide.queueSync();
     }
 
