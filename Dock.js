@@ -55,6 +55,7 @@ export class Dock {
         this._settings = settings;
         this._monitor = monitor;
         this._connections = [];
+        this._unredirectDisabled = false;
         this._dash = new Dash();
         this._host = new St.Widget({
             name: 'dashcraft-host',
@@ -74,6 +75,8 @@ export class Dock {
             () => true, openPreferences, () => this._monitor);
         this._positionHost();
         this._connect(this._host, 'notify::height', () => this._positionHost());
+        this._connect(this._host, 'notify::visible', () => this._syncUnredirect());
+        this._connect(this._host, 'notify::translation-y', () => this._syncUnredirect());
         this._connect(this._dash, 'notify::height', () => this._modules.autohide.queueSync());
         this._connect(this._dash.showAppsButton, 'notify::checked', button => {
             if (button.checked)
@@ -83,6 +86,27 @@ export class Dock {
             this._dash.showAppsButton.checked = false;
         });
         this._modules.autohide.queueSync();
+        this._syncUnredirect();
+    }
+
+    _syncUnredirect() {
+        if (!this._host || !this._modules)
+            return;
+        const wantDisabled = this._host.visible && !this._modules.autohide.isFullyHidden();
+        this._setUnredirectDisabled(wantDisabled);
+    }
+
+    _setUnredirectDisabled(disabled) {
+        if (disabled === this._unredirectDisabled)
+            return;
+        if (typeof global.compositor?.disable_unredirect !== 'function' ||
+            typeof global.compositor?.enable_unredirect !== 'function')
+            return;
+        if (disabled)
+            global.compositor.disable_unredirect();
+        else
+            global.compositor.enable_unredirect();
+        this._unredirectDisabled = disabled;
     }
 
     _positionHost() {
@@ -99,6 +123,7 @@ export class Dock {
     /* ----- Cleanup ----- */
 
     destroy() {
+        this._setUnredirectDisabled(false);
         for (const [object, id] of this._connections)
             object.disconnect(id);
         this._connections = [];

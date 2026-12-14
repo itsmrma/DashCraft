@@ -162,6 +162,12 @@ export class Autohide {
         }
     }
 
+    isFullyHidden() {
+        return this._target > 0 &&
+            !this._settings?.get_boolean('autohide-edge') &&
+            (this._host?.translation_y ?? 0) >= this._target;
+    }
+
     sync() {
         if (!this._host || !this._dash || !this._settings)
             return;
