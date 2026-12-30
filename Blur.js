@@ -147,8 +147,10 @@ export class Blur {
         });
         this._effect = new RoundedClipEffect(() => this._cornerRadius());
         this._blurActor.add_child(this._clone);
-        this._blurActor.add_effect(this._blurEffect);
+        // Clutter runs effects in reverse order during paint_target: blur the
+        // full rectangle first, then clip the blurred result to rounded corners.
         this._blurActor.add_effect(this._effect);
+        this._blurActor.add_effect(this._blurEffect);
         this._backdrop.add_child(this._blurActor);
         dash.insert_child_below(this._backdrop, dash._background);
 

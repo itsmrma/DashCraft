@@ -120,6 +120,7 @@ export default class DashCraft extends Extension {
         const monitor = Main.layoutManager.primaryMonitor;
         this._host.width = monitor.width;
         this._dash.setMaxSize(monitor.width, Math.round(monitor.height * 0.16));
+        this._dash._adjustIconSize();
         this._positionHost();
         this._syncMonitors();
         this._modules?.autohide.queueSync();
@@ -145,6 +146,7 @@ export default class DashCraft extends Extension {
         this._dash.y_align = this._yAlignment;
         this._dash.fixed_position_set = false;
         this._parent.insert_child_at_index(this._dash, this._index);
+        this._dash._adjustIconSize();
         this._parent.queue_relayout();
     }
 
